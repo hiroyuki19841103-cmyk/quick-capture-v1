@@ -5,6 +5,7 @@ import{TRELLO_LIST_OPTIONS,TRELLO_LISTS,trelloSettings,saveTrelloSettings,clearT
 import"./app-config.js";
 import"./styles.css";
 import{putRecord,removeRecord,listRecords,migrateLegacy}from"./offline-queue.js";
+import{ONE_NOTE_SCOPES,listOneNoteSections,createOneNotePage}from"./onenote.js";
 import{createNoltyAuth,memoTarget,appendNoltyMemo}from"./nolty-sync.js";
 
 const CONFIG=window.QUICK_CAPTURE_CONFIG,SCOPES=CONFIG.GRAPH_SCOPES||["Files.ReadWrite.AppFolder"],DRAFT_KEY="quick-capture-pending-v1",DEVICE_KEY="quick-capture-device-v1",LOGIN_HINT_KEY="quick-capture-login-hint-v1",TEMPLATE_CACHE_KEY="quick-capture-template-cache-v12";
@@ -14,12 +15,88 @@ if(window.self===window.top && !(window.opener && /(?:^|[&#])(code|error|state)=
 const state={msal:null,account:null,mode:"",busy:false,templateBusy:false,pending:[],queueReady:false,templates:readTemplateCache(),templateSource:"cache"};
 const $=id=>document.getElementById(id);
 
-document.querySelector("#app").innerHTML=`<main class="app-shell"><header><div class="brand-mark">QC</div><div><h1>QUICK CAPTURE <small>V2.0.1</small></h1><p>TASK CONTROL / Digital NOLTYへ送る</p></div><button id="accountBtn" class="account-btn" type="button">Microsoftログイン</button></header><div class="connection-bar"><button id="trelloSettingsBtn" type="button">Trello接続設定</button><span id="trelloConnectionState">未設定</span></div><section class="offline-panel"><div class="offline-info"><span id="networkState"></span><span id="offlineReady">オフライン起動準備中</span></div><div class="offline-actions"><button id="queueCount" type="button">オンライン未保存：確認中</button><button id="retryBtn" type="button">オンライン保存</button></div><p id="queueStatus" class="status" role="status"></p></section><section id="choice" class="choice"><button type="button" data-mode="memo"><span class="mode-icon">▤</span><b>メモ</b><small>外部メモとして送る</small></button><button type="button" data-mode="task"><span class="mode-icon">✓</span><b>タスク</b><small>必要項目を入力して送る</small></button></section><section id="capture" class="capture hidden"><div class="capture-head"><button id="backBtn" type="button" aria-label="戻る">←</button><div><h2 id="modeTitle"></h2><p id="modeGuide"></p></div></div><form id="captureForm"><div id="memoFields" class="memo-fields hidden"><label>メモ<textarea name="memo" rows="12" maxlength="2000" placeholder="ここにメモを入力"></textarea></label><section class="template-panel" aria-labelledby="templateTitle"><div class="template-heading"><h3 id="templateTitle">定形</h3><span id="templateStatus">Excel Master</span></div><div id="templateButtons" class="template-buttons"></div></section></div><div id="taskFields" class="task-fields hidden"><label class="wide">タイトル<input name="title" maxlength="160"></label><label>分類<select name="category">${CATEGORIES.map(v=>`<option>${v}</option>`).join("")}</select></label><label>温度感<select name="priority">${PRIORITIES.map(v=>`<option>${v}</option>`).join("")}</select></label><label>担当<input name="owner" maxlength="80" placeholder="任意"></label><label>開始日<input name="startDate" type="date"></label><label>期日<input name="dueDate" type="date"></label><label>次に触る日<input name="nextTouchDate" type="date"></label><label>想定所要時間（h）<input name="expectedHours" type="number" min="0" max="10000" step="0.25" inputmode="decimal" placeholder="例：1.5"></label><section class="wide integration-panel"><label class="continuous"><input name="calendarEnabled" type="checkbox"> Outlookカレンダーへ予定登録</label><div id="calendarFields" class="task-fields hidden"><label>予定開始（日本時間）<input name="calendarStart" type="datetime-local"></label><label>予定終了（日本時間）<input name="calendarEnd" type="datetime-local"></label></div></section><label class="wide">次の一手<textarea name="nextAction" rows="2" maxlength="500"></textarea></label><label class="wide">内容・備考<textarea name="notes" rows="4" maxlength="2000"></textarea></label><section class="wide integration-panel"><label class="continuous"><input name="trelloEnabled" type="checkbox"> Trelloに共有</label><div id="trelloFields" class="task-fields hidden"><label class="wide">共有先リスト<select name="trelloList">${TRELLO_LIST_OPTIONS.map(([id,label])=>`<option value="${id}">${label}</option>`).join("")}</select></label><label class="wide">Trelloカードタイトル<input name="trelloTitle" maxlength="160" placeholder="空欄ならタスク名"></label><label class="wide">共有する説明<textarea name="trelloDescription" rows="3" maxlength="2000" placeholder="Trelloで共有する内容"></textarea></label><label>担当者<input name="trelloOwner" maxlength="120"></label><label>期日<input name="trelloDueDate" type="date"></label><label>区分（ラベル）<select name="trelloLabel"><option value="">指定なし</option><option value="external">外部（赤）</option><option value="internal">社内（青）</option></select></label><label class="continuous"><input name="trelloDueCopy" type="checkbox"> 納期 / 期日管理にも共有</label><p class="wide integration-guide">チェックしたタスクだけ共有します。タイトル・説明はTrello用に編集できます。</p></div></section></div><label class="continuous"><input name="continuous" type="checkbox" checked> 登録後も同じモードで続ける</label><button id="submitBtn" class="submit-btn" type="submit">登録して同期</button><button id="offlineBtn" class="offline-save" type="button">オフラインで一旦保存</button><p id="syncStatus" class="status" role="status">入力後、登録ボタンを押してください</p></form></section></main><dialog id="queueDialog"><div class="settings-head"><h2>オンライン未保存</h2><button id="queueClose" type="button">×</button></div><div class="settings-body" id="queueList"></div></dialog><dialog id="trelloDialog"><div class="settings-head"><h2>Trello接続設定</h2><button id="trelloCloseBtn" type="button" aria-label="設定を閉じる">×</button></div><div class="settings-body"><label>API Key<input id="trelloApiKey" type="password" autocomplete="off" autocapitalize="none" spellcheck="false"></label><label>User Token<input id="trelloToken" type="password" autocomplete="off" autocapitalize="none" spellcheck="false"></label><p class="integration-guide">TASK CONTROLで使用中のAPI Key / User Tokenを入力してください。このブラウザ内に保存します。Secretは入力しません。</p><p id="trelloSettingsResult" class="status" role="status"></p><div class="settings-actions"><button id="trelloClearBtn" type="button">設定を消去</button><button id="trelloTestBtn" type="button">接続確認</button><button id="trelloSaveBtn" type="button">保存して閉じる</button></div></div></dialog>`;
+document.querySelector("#app").innerHTML=`<main class="app-shell"><header><div class="brand-mark">QC</div><div><h1>QUICK CAPTURE <small>V2.1</small></h1><p>TASK CONTROL / Digital NOLTY / OneNote</p></div><button id="accountBtn" class="account-btn" type="button">Microsoftログイン</button></header><div class="connection-bar"><button id="trelloSettingsBtn" type="button">Trello接続設定</button><span id="trelloConnectionState">未設定</span></div><section class="offline-panel"><div class="offline-info"><span id="networkState"></span><span id="offlineReady">オフライン起動準備中</span></div><div class="offline-actions"><button id="queueCount" type="button">オンライン未保存：確認中</button><button id="retryBtn" type="button">オンライン保存</button></div><p id="queueStatus" class="status" role="status"></p></section><section id="choice" class="choice"><button type="button" data-mode="memo"><span class="mode-icon">▤</span><b>メモ</b><small>外部メモとして送る</small></button><button type="button" data-mode="task"><span class="mode-icon">✓</span><b>タスク</b><small>必要項目を入力して送る</small></button></section><section id="capture" class="capture hidden"><div class="capture-head"><button id="backBtn" type="button" aria-label="戻る">←</button><div><h2 id="modeTitle"></h2><p id="modeGuide"></p></div></div><form id="captureForm"><div id="memoFields" class="memo-fields hidden"><label>メモ<textarea name="memo" rows="12" maxlength="2000" placeholder="ここにメモを入力"></textarea></label><section class="template-panel" aria-labelledby="templateTitle"><div class="template-heading"><h3 id="templateTitle">定形</h3><span id="templateStatus">Excel Master</span></div><div id="templateButtons" class="template-buttons"></div></section></div><div id="taskFields" class="task-fields hidden"><label class="wide">タイトル<input name="title" maxlength="160"></label><label>分類<select name="category">${CATEGORIES.map(v=>`<option>${v}</option>`).join("")}</select></label><label>温度感<select name="priority">${PRIORITIES.map(v=>`<option>${v}</option>`).join("")}</select></label><label>担当<input name="owner" maxlength="80" placeholder="任意"></label><label>開始日<input name="startDate" type="date"></label><label>期日<input name="dueDate" type="date"></label><label>次に触る日<input name="nextTouchDate" type="date"></label><label>想定所要時間（h）<input name="expectedHours" type="number" min="0" max="10000" step="0.25" inputmode="decimal" placeholder="例：1.5"></label><section class="wide integration-panel"><label class="continuous"><input name="calendarEnabled" type="checkbox"> Outlookカレンダーへ予定登録</label><div id="calendarFields" class="task-fields hidden"><label>予定開始（日本時間）<input name="calendarStart" type="datetime-local"></label><label>予定終了（日本時間）<input name="calendarEnd" type="datetime-local"></label></div></section><label class="wide">次の一手<textarea name="nextAction" rows="2" maxlength="500"></textarea></label><label class="wide">内容・備考<textarea name="notes" rows="4" maxlength="2000"></textarea></label><section class="wide integration-panel"><label class="continuous"><input name="trelloEnabled" type="checkbox"> Trelloに共有</label><div id="trelloFields" class="task-fields hidden"><label class="wide">共有先リスト<select name="trelloList">${TRELLO_LIST_OPTIONS.map(([id,label])=>`<option value="${id}">${label}</option>`).join("")}</select></label><label class="wide">Trelloカードタイトル<input name="trelloTitle" maxlength="160" placeholder="空欄ならタスク名"></label><label class="wide">共有する説明<textarea name="trelloDescription" rows="3" maxlength="2000" placeholder="Trelloで共有する内容"></textarea></label><label>担当者<input name="trelloOwner" maxlength="120"></label><label>期日<input name="trelloDueDate" type="date"></label><label>区分（ラベル）<select name="trelloLabel"><option value="">指定なし</option><option value="external">外部（赤）</option><option value="internal">社内（青）</option></select></label><label class="continuous"><input name="trelloDueCopy" type="checkbox"> 納期 / 期日管理にも共有</label><p class="wide integration-guide">チェックしたタスクだけ共有します。タイトル・説明はTrello用に編集できます。</p></div></section></div><label class="continuous"><input name="continuous" type="checkbox" checked> 登録後も同じモードで続ける</label><button id="submitBtn" class="submit-btn" type="submit">登録して同期</button><button id="offlineBtn" class="offline-save" type="button">オフラインで一旦保存</button><p id="syncStatus" class="status" role="status">入力後、登録ボタンを押してください</p></form></section></main><dialog id="queueDialog"><div class="settings-head"><h2>オンライン未保存</h2><button id="queueClose" type="button">×</button></div><div class="settings-body" id="queueList"></div></dialog><dialog id="trelloDialog"><div class="settings-head"><h2>Trello接続設定</h2><button id="trelloCloseBtn" type="button" aria-label="設定を閉じる">×</button></div><div class="settings-body"><label>API Key<input id="trelloApiKey" type="password" autocomplete="off" autocapitalize="none" spellcheck="false"></label><label>User Token<input id="trelloToken" type="password" autocomplete="off" autocapitalize="none" spellcheck="false"></label><p class="integration-guide">TASK CONTROLで使用中のAPI Key / User Tokenを入力してください。このブラウザ内に保存します。Secretは入力しません。</p><p id="trelloSettingsResult" class="status" role="status"></p><div class="settings-actions"><button id="trelloClearBtn" type="button">設定を消去</button><button id="trelloTestBtn" type="button">接続確認</button><button id="trelloSaveBtn" type="button">保存して閉じる</button></div></div></dialog>`;
 
 const form=$("captureForm");
 $("choice").insertAdjacentHTML("beforeend",'<button type="button" data-mode="nolty"><span class="mode-icon">▦</span><b>Digital NOLTYメモ</b><small>Weekly / Dailyへ追記</small></button>');
 $("taskFields").insertAdjacentHTML("afterend",'<section id="noltyFields" class="nolty-fields hidden"><fieldset><legend>メモの登録先</legend><div class="nolty-options"><label><input type="radio" name="noltyMode" value="weekly" checked> Weekly</label><label><input type="radio" name="noltyMode" value="daily"> Daily</label></div></fieldset><label>対象日<input name="noltyDate" type="date" disabled></label><p id="noltyTarget" class="integration-guide"></p><label>メモ<textarea name="noltyMemo" rows="12" maxlength="2000" placeholder="Digital NOLTYに追記するメモ" disabled></textarea></label></section>');
 $("trelloConnectionState").insertAdjacentHTML("afterend",'<button id="noltyConnectBtn" type="button">NOLTY接続</button><span id="noltyConnectionState" role="status">未確認</span>');
+const oneNoteKey="qc-onenote-destination-v21";
+$("choice").insertAdjacentHTML("beforeend",'<button type="button" data-mode="onenote"><span class="mode-icon">▤</span><b>OneNoteメモ</b><small>指定セクションに新規ページを作成</small></button>');
+$("noltyFields").insertAdjacentHTML("afterend",`<section id="oneNoteFields" class="nolty-fields hidden">
+ <p id="oneNoteDestination" class="integration-guide"></p>
+ <button type="button" id="oneNoteSettings">OneNote保存先の設定</button>
+ <label>タイトル（省略可）<input name="oneNoteTitle" maxlength="160" disabled></label>
+ <label>本文<textarea name="oneNoteBody" rows="12" maxlength="20000" disabled></textarea></label>
+</section>`);
+$("app").insertAdjacentHTML("beforeend",`<dialog id="oneNoteDialog">
+ <div class="settings-head"><h2>OneNote保存先</h2><button type="button" id="oneNoteClose">閉じる</button></div>
+ <div class="settings-body"><button type="button" id="oneNoteLoad">セクション一覧を取得</button>
+ <label>セクション<select id="oneNoteSections" disabled></select></label>
+ <button type="button" id="oneNoteSet" disabled>このセクションを保存先にする</button>
+ <p id="oneNoteSettingsStatus" role="status"></p></div>
+</dialog>`);
+let oneNoteChoices=[];
+let oneNoteSetupAccount="";
+function storedOneNoteDestination(){
+ try{return JSON.parse(localStorage.getItem(oneNoteKey)||"null");}catch{return null;}
+}
+function updateOneNoteFields(){
+ const active=state.mode==="onenote";
+ $("oneNoteFields").classList.toggle("hidden",!active);
+ form.elements.oneNoteTitle.disabled=!active;
+ form.elements.oneNoteBody.disabled=!active;
+ form.elements.oneNoteBody.required=active;
+ const saved=storedOneNoteDestination();
+ $("oneNoteDestination").textContent=saved?.label?"保存先　"+saved.label:"初回はオンラインで保存先を設定してください";
+}
+$("oneNoteSettings").onclick=()=>{
+ $("oneNoteSettingsStatus").textContent="";
+ $("oneNoteSections").replaceChildren();
+ $("oneNoteSections").disabled=true;
+ $("oneNoteSet").disabled=true;
+ $("oneNoteDialog").showModal();
+};
+$("oneNoteClose").onclick=()=>$("oneNoteDialog").close();
+$("oneNoteLoad").onclick=async()=>{
+ const status=$("oneNoteSettingsStatus");
+ const select=$("oneNoteSections");
+ $("oneNoteLoad").disabled=true;
+ select.disabled=true;
+ $("oneNoteSet").disabled=true;
+ status.textContent="取得中…";
+ try{
+  const account=state.account?.homeAccountId;
+  const access=await token(ONE_NOTE_SCOPES);
+  if(!access){status.textContent="閉じて画面上部のMicrosoftログイン／再認証を行い、一覧を再取得してください";return;}
+  if(!account||account!==state.account?.homeAccountId)throw new Error("アカウントを確認して再取得してください");
+  oneNoteChoices=await listOneNoteSections(access);
+  oneNoteSetupAccount=account;
+  select.replaceChildren(new Option("セクションを選択",""));
+  for(const [index,section] of oneNoteChoices.entries())select.add(new Option(section.label,String(index)));
+  const existing=storedOneNoteDestination();
+  let index=existing?.accountId===account?oneNoteChoices.findIndex(s=>s.id===existing.id):-1;
+  const suggested=oneNoteChoices.flatMap((s,i)=>s.book==="Thinking"&&s.name==="INBOX"?[i]:[]);
+  if(index<0&&suggested.length===1)index=suggested[0];
+  select.value=index<0?"":String(index);
+  select.disabled=!oneNoteChoices.length;
+  $("oneNoteSet").disabled=select.value==="";
+  status.textContent=oneNoteChoices.length?"保存先を選択して確定してください":"OneNoteでセクションを作成してから再取得してください";
+ }catch(e){status.textContent=e.message;}
+ finally{$("oneNoteLoad").disabled=false;}
+};
+$("oneNoteSections").onchange=()=>{$("oneNoteSet").disabled=$("oneNoteSections").value==="";};
+$("oneNoteSet").onclick=()=>{
+ const value=$("oneNoteSections").value;
+ const section=value===""?null:oneNoteChoices[Number(value)];
+ if(!section||oneNoteSetupAccount!==state.account?.homeAccountId){
+  $("oneNoteSettingsStatus").textContent="Microsoftアカウントを確認して一覧を再取得してください";return;
+ }
+ try{
+  localStorage.setItem(oneNoteKey,JSON.stringify({id:section.id,label:section.label,accountId:oneNoteSetupAccount}));
+  updateOneNoteFields();$("oneNoteDialog").close();
+ }catch(e){$("oneNoteSettingsStatus").textContent=e.message;}
+};
 const noltyAuth=createNoltyAuth(CONFIG,()=>state.account,()=>updateAccount());
 function updateNoltyConnection(){const b=$("noltyConnectBtn"),s=$("noltyConnectionState");b.disabled=state.busy||!!authTask||noltyAuth.busy||!navigator.onLine||!state.account;s.textContent=!navigator.onLine?"オフライン":noltyAuth.busy?"認証中…":noltyAuth.connected?"接続済":noltyAuth.message?"再認証が必要":"未接続";s.title=noltyAuth.message||"";}
 function updateNoltyTarget(){const active=state.mode==="nolty";for(const field of [form.elements.noltyDate,form.elements.noltyMemo,...form.querySelectorAll('[name="noltyMode"]')])field.disabled=!active;form.elements.noltyDate.required=active;form.elements.noltyMemo.required=active;const mode=form.elements.noltyMode.value; $("noltyTarget").textContent=mode==="weekly"?"週間画面：指定日の下部メモへ追記":"Daily画面：指定日の下部メモへ追記";}
@@ -45,11 +122,22 @@ function setStatus(type,text){for(const id of ["syncStatus","queueStatus"]){$(id
 function updateRetry(){ $("queueCount").textContent=state.queueReady?"オンライン未保存："+state.pending.length+"件":"オンライン未保存：確認中";$("queueCount").classList.toggle("has-pending",state.pending.length>0);$("retryBtn").disabled=state.busy||!state.queueReady||!state.pending.length||!navigator.onLine;$("offlineBtn").disabled=state.busy||!state.queueReady;$("submitBtn").disabled=state.busy||!state.queueReady;}
 function updateNetwork(){ $("networkState").textContent=navigator.onLine?"● ONLINE":"● OFFLINE";$("networkState").className=navigator.onLine?"online":"offline";updateRetry();}
 async function setupWorker(){if(!("serviceWorker" in navigator)||!import.meta.env.PROD){$("offlineReady").textContent="オフライン起動未準備";return;}try{const reg=await navigator.serviceWorker.register("/sw.js",{updateViaCache:"none"});const show=()=>{$("offlineReady").textContent=reg.waiting?"更新あり：全タブを閉じて再起動":navigator.serviceWorker.controller?"オフライン起動準備完了":"オフライン起動準備中";};show();navigator.serviceWorker.addEventListener("controllerchange",show);reg.addEventListener("updatefound",()=>reg.installing?.addEventListener("statechange",show));navigator.serviceWorker.ready.then(show);if(navigator.onLine)reg.update().catch(()=>{});}catch{$("offlineReady").textContent=navigator.serviceWorker.controller?"オフライン起動準備完了":"オフライン起動準備失敗";}}
-function setMode(mode){state.mode=mode;$("choice").classList.add("hidden");$("capture").classList.remove("hidden");$("memoFields").classList.toggle("hidden",mode!=="memo");$("taskFields").classList.toggle("hidden",mode!=="task");$("noltyFields").classList.toggle("hidden",mode!=="nolty");form.elements.noltyDate.value=form.elements.noltyDate.value||tokyoDate();updateNoltyTarget();$("modeTitle").textContent=mode==="memo"?"外部メモ":mode==="nolty"?"Digital NOLTYメモ":"タスク登録";$("modeGuide").textContent=mode==="memo"?"TASK CONTROLへ外部メモとして登録します":mode==="nolty"?"既存のメモを残して指定日のメモ欄へ追記します":"TASK CONTROLの通常タスクとして登録します";form.elements.startDate.value=form.elements.startDate.value||tokyoDate();updateIntegrationEditor();setStatus("","入力後、登録ボタンを押してください");if(mode==="memo")refreshTemplates();if(mode==="nolty")tryNoltyAuth();setTimeout(()=>form.elements[mode==="memo"?"memo":mode==="nolty"?"noltyMemo":"title"].focus(),30);}
+function setMode(mode){state.mode=mode;updateOneNoteFields();$("choice").classList.add("hidden");$("capture").classList.remove("hidden");$("memoFields").classList.toggle("hidden",mode!=="memo");$("taskFields").classList.toggle("hidden",mode!=="task");$("noltyFields").classList.toggle("hidden",mode!=="nolty");form.elements.noltyDate.value=form.elements.noltyDate.value||tokyoDate();updateNoltyTarget();$("modeTitle").textContent=mode==="onenote"?"OneNoteメモ":mode==="memo"?"外部メモ":mode==="nolty"?"Digital NOLTYメモ":"タスク登録";$("modeGuide").textContent=mode==="onenote"?"1件につき1ページ作成します":mode==="memo"?"TASK CONTROLへ外部メモとして登録します":mode==="nolty"?"既存のメモを残して指定日のメモ欄へ追記します":"TASK CONTROLの通常タスクとして登録します";form.elements.startDate.value=form.elements.startDate.value||tokyoDate();updateIntegrationEditor();setStatus("","入力後、登録ボタンを押してください");if(mode==="memo")refreshTemplates();if(mode==="nolty")tryNoltyAuth();setTimeout(()=>form.elements[mode==="memo"?"memo":mode==="nolty"?"noltyMemo":state.mode==="onenote"?"oneNoteBody":"title"].focus(),30);}
 function updateIntegrationEditor(){updateTrelloEditor();for(const [toggle,fields,names]of[["calendarEnabled","calendarFields",["calendarStart","calendarEnd"]]]){const enabled=state.mode==="task"&&form.elements[toggle].checked;$(fields).classList.toggle("hidden",!enabled);for(const name of names){form.elements[name].disabled=!enabled;form.elements[name].required=enabled;}}}
 function updateTrelloEditor(){const enabled=state.mode==="task"&&form.elements.trelloEnabled.checked;$("trelloFields").classList.toggle("hidden",!enabled);for(const name of ["trelloList","trelloTitle","trelloDescription","trelloOwner","trelloDueDate","trelloLabel","trelloDueCopy"])form.elements[name].disabled=!enabled;}
-function resetEntry(){if(state.mode==="memo")form.elements.memo.value="";else if(state.mode==="nolty")form.elements.noltyMemo.value="";else{const continuous=form.elements.continuous.checked,category=form.elements.category.value,priority=form.elements.priority.value,owner=form.elements.owner.value;form.reset();form.elements.continuous.checked=continuous;form.elements.category.value=category;form.elements.priority.value=priority;form.elements.owner.value=owner;form.elements.startDate.value=tokyoDate();}updateIntegrationEditor();setTimeout(()=>form.elements[state.mode==="memo"?"memo":state.mode==="nolty"?"noltyMemo":"title"].focus(),30);}
-function makeRecord(){const now=new Date().toISOString();if(state.mode==="nolty"){const noltyMode=form.elements.noltyMode.value,noltyDate=form.elements.noltyDate.value;memoTarget(noltyMode,noltyDate);const notes=form.elements.noltyMemo.value.trim();if(!notes)throw new Error("メモを入力してください");return{id:newId(),kind:"noltyMemo",category:"Digital NOLTYメモ",title:notes.split(/\r?\n/).find(Boolean).slice(0,160),noltyMode,noltyDate,notes,now,device:deviceId()};}if(state.mode==="memo"){const memo=String(form.elements.memo.value||"").trim();if(!memo)throw new Error("メモを入力してください");return{id:newId(),category:"外部メモ",title:(memo.split(/\r?\n/).find(Boolean)||memo).slice(0,160),status:"未着手",priority:"🟠WARM",owner:"",startDate:tokyoDate(),dueDate:"",expectedMinutes:0,nextAction:"",notes:memo.slice(0,2000),now,device:deviceId()};}const title=String(form.elements.title.value||"").trim();if(!title)throw new Error("タイトルを入力してください");const startDate=form.elements.startDate.value,dueDate=form.elements.dueDate.value;if(startDate&&dueDate&&startDate>dueDate)throw new Error("期日は開始日以降を選択してください");const calendarEnabled=form.elements.calendarEnabled.checked,calendarStart=calendarEnabled?form.elements.calendarStart.value:"",calendarEnd=calendarEnabled?form.elements.calendarEnd.value:"";if(calendarEnabled&&(!calendarStart||!calendarEnd||calendarStart>=calendarEnd))throw new Error("予定終了は予定開始より後に設定してください");const trelloEnabled=form.elements.trelloEnabled.checked;const trello=trelloEnabled?{enabled:true,listId:form.elements.trelloList.value,title:String(form.elements.trelloTitle.value||"").trim()||title,description:String(form.elements.trelloDescription.value||"").trim(),owner:String(form.elements.trelloOwner.value||"").trim(),dueDate:form.elements.trelloDueDate.value,label:form.elements.trelloLabel.value,dueCopy:form.elements.trelloDueCopy.checked,cardId:"",dueCardId:"",status:"共有中",error:""}:undefined;return{trello,calendarEnabled,calendarStart,calendarEnd,calendarTransactionId:crypto.randomUUID(),id:newId(),category:form.elements.category.value||"その他",title,status:"未着手",priority:form.elements.priority.value||"🟠WARM",owner:String(form.elements.owner.value||"").trim(),startDate,dueDate,nextTouchDate:form.elements.nextTouchDate.value,expectedMinutes:Math.max(0,Math.round((Number(form.elements.expectedHours.value)||0)*4)*15),nextAction:String(form.elements.nextAction.value||"").trim(),notes:String(form.elements.notes.value||"").trim(),now,device:deviceId()};}
+function resetEntry(){if(state.mode==="onenote"){form.elements.oneNoteTitle.value="";form.elements.oneNoteBody.value="";}else if(state.mode==="memo")form.elements.memo.value="";else if(state.mode==="nolty")form.elements.noltyMemo.value="";else{const continuous=form.elements.continuous.checked,category=form.elements.category.value,priority=form.elements.priority.value,owner=form.elements.owner.value;form.reset();form.elements.continuous.checked=continuous;form.elements.category.value=category;form.elements.priority.value=priority;form.elements.owner.value=owner;form.elements.startDate.value=tokyoDate();}updateIntegrationEditor();setTimeout(()=>form.elements[state.mode==="memo"?"memo":state.mode==="nolty"?"noltyMemo":state.mode==="onenote"?"oneNoteBody":"title"].focus(),30);}
+function makeRecord(){const now=new Date().toISOString();
+ if(state.mode==="onenote"){
+  const destination=storedOneNoteDestination();
+  if(!destination?.id||!destination.accountId)throw new Error("OneNote保存先を設定してください");
+  if(state.account&&state.account.homeAccountId!==destination.accountId)throw new Error("現在のMicrosoftアカウントでOneNote保存先を設定してください");
+  const notes=form.elements.oneNoteBody.value.trim();
+  if(!notes)throw new Error("本文を入力してください");
+  const title=Array.from(form.elements.oneNoteTitle.value.trim()||notes.split(/\r\n?|\n/)[0]).slice(0,160).join("");
+  return {id:newId(),kind:"onenoteMemo",category:"OneNoteメモ",title,notes,now,device:deviceId(),
+   accountId:destination.accountId,oneNoteSection:{id:destination.id,label:destination.label}};
+ }
+ if(state.mode==="nolty"){const noltyMode=form.elements.noltyMode.value,noltyDate=form.elements.noltyDate.value;memoTarget(noltyMode,noltyDate);const notes=form.elements.noltyMemo.value.trim();if(!notes)throw new Error("メモを入力してください");return{id:newId(),kind:"noltyMemo",category:"Digital NOLTYメモ",title:notes.split(/\r?\n/).find(Boolean).slice(0,160),noltyMode,noltyDate,notes,now,device:deviceId()};}if(state.mode==="memo"){const memo=String(form.elements.memo.value||"").trim();if(!memo)throw new Error("メモを入力してください");return{id:newId(),category:"外部メモ",title:(memo.split(/\r?\n/).find(Boolean)||memo).slice(0,160),status:"未着手",priority:"🟠WARM",owner:"",startDate:tokyoDate(),dueDate:"",expectedMinutes:0,nextAction:"",notes:memo.slice(0,2000),now,device:deviceId()};}const title=String(form.elements.title.value||"").trim();if(!title)throw new Error("タイトルを入力してください");const startDate=form.elements.startDate.value,dueDate=form.elements.dueDate.value;if(startDate&&dueDate&&startDate>dueDate)throw new Error("期日は開始日以降を選択してください");const calendarEnabled=form.elements.calendarEnabled.checked,calendarStart=calendarEnabled?form.elements.calendarStart.value:"",calendarEnd=calendarEnabled?form.elements.calendarEnd.value:"";if(calendarEnabled&&(!calendarStart||!calendarEnd||calendarStart>=calendarEnd))throw new Error("予定終了は予定開始より後に設定してください");const trelloEnabled=form.elements.trelloEnabled.checked;const trello=trelloEnabled?{enabled:true,listId:form.elements.trelloList.value,title:String(form.elements.trelloTitle.value||"").trim()||title,description:String(form.elements.trelloDescription.value||"").trim(),owner:String(form.elements.trelloOwner.value||"").trim(),dueDate:form.elements.trelloDueDate.value,label:form.elements.trelloLabel.value,dueCopy:form.elements.trelloDueCopy.checked,cardId:"",dueCardId:"",status:"共有中",error:""}:undefined;return{trello,calendarEnabled,calendarStart,calendarEnd,calendarTransactionId:crypto.randomUUID(),id:newId(),category:form.elements.category.value||"その他",title,status:"未着手",priority:form.elements.priority.value||"🟠WARM",owner:String(form.elements.owner.value||"").trim(),startDate,dueDate,nextTouchDate:form.elements.nextTouchDate.value,expectedMinutes:Math.max(0,Math.round((Number(form.elements.expectedHours.value)||0)*4)*15),nextAction:String(form.elements.nextAction.value||"").trim(),notes:String(form.elements.notes.value||"").trim(),now,device:deviceId()};}
 
 let msalReady=null,authTask=null,authVerified=false,authRequired=false;
 const requestedScopes=new Set(SCOPES);
@@ -63,13 +151,23 @@ function graphError(response){const error=new Error(`OneDrive同期に失敗し�
 function metaUrl(){return`https://graph.microsoft.com/v1.0/me/drive/special/approot:/${encodeURIComponent(WORKBOOK_FILE_NAME)}?$select=id,name,eTag,lastModifiedDateTime`;}
 async function refreshTemplates(){if(!navigator.onLine||!state.account||state.templateBusy)return;state.templateBusy=true;try{const access=await token(SCOPES,false);if(!access)return;const metaResponse=await fetch(metaUrl(),{headers:{Authorization:`Bearer ${access}`,Accept:"application/json"}});if(!metaResponse.ok)return;const meta=await metaResponse.json(),content=await fetch(`https://graph.microsoft.com/v1.0/me/drive/items/${encodeURIComponent(meta.id)}/content`,{headers:{Authorization:`Bearer ${access}`}});if(!content.ok)return;state.templates=await readQuickCaptureTemplates(await content.arrayBuffer());state.templateSource="master";saveTemplateCache();renderTemplates();}catch{}finally{state.templateBusy=false;}}
 async function uploadRecord(record){const access=await token();if(!access)return false;for(let attempt=0;attempt<4;attempt++){const metaResponse=await fetch(metaUrl(),{headers:{Authorization:`Bearer ${access}`,Accept:"application/json"}});if(metaResponse.status===404)throw new Error("TASK_CONTROL_Master.xlsxがAppFolderにありません。先にTASK CONTROLでOneDrive同期してください");if(!metaResponse.ok)throw graphError(metaResponse);const meta=await metaResponse.json(),content=await fetch(`https://graph.microsoft.com/v1.0/me/drive/items/${encodeURIComponent(meta.id)}/content`,{headers:{Authorization:`Bearer ${access}`}});if(!content.ok)throw graphError(content);const bytes=await content.arrayBuffer();state.templates=await readQuickCaptureTemplates(bytes);state.templateSource="master";saveTemplateCache();renderTemplates();const next=await appendTaskRecord(bytes,record,[...linkedRecords(record),...trelloLinkedRecords(record)]),upload=await fetch(`https://graph.microsoft.com/v1.0/me/drive/items/${encodeURIComponent(meta.id)}/content`,{method:"PUT",headers:{Authorization:`Bearer ${access}`,"Content-Type":WORKBOOK_MIME,"If-Match":meta.eTag},body:next});if(upload.ok)return true;if(upload.status===409||upload.status===412)continue;throw graphError(upload);}throw new Error("同時更新が続いたため登録できませんでした。再同期してください");}
-async function queueRecord(record){if(state.account)record.accountId=state.account.homeAccountId;await savePending(record);}
+async function queueRecord(record){if(state.account&&!record.accountId)record.accountId=state.account.homeAccountId;await savePending(record);}
 async function processRecord(record){
  if(!navigator.onLine)throw new Error("オフラインです");
  if(authTask)await authTask;
  if(!state.account){authRequired=true;updateAccount();return false;}
  if(record.accountId&&record.accountId!==state.account.homeAccountId)throw new Error("保存時のMicrosoftアカウントでログインしてください");
  record.accountId=state.account.homeAccountId;await savePending(record);
+ if(record.kind==="onenoteMemo"){
+  if(record.oneNoteAttempt==="uncertain")throw new Error("OneNoteの送信結果を未保存一覧から確認してください");
+  if(record.oneNoteAttempt!=="sent"){
+   const access=await token(ONE_NOTE_SCOPES);
+   if(!access)throw new Error("Microsoft再認証でOneNoteへのアクセスを許可してください");
+   setStatus("working","OneNoteへ登録中…");
+   await createOneNotePage(record,access,savePending);
+  }
+  await removeRecord(record.id);await refreshQueue();channel?.postMessage("changed");return true;
+ }
  if(record.kind==="noltyMemo"){setStatus("working","Digital NOLTYメモ同期中…");const access=await noltyAuth.silent();if(!access)throw new Error("Digital NOLTY接続ボタンから認証してください");await appendNoltyMemo(record,access,savePending);await removeRecord(record.id);await refreshQueue();channel?.postMessage("changed");return true;}
  const access=await token();if(!access)return false;
  const meta=await fetch(metaUrl(),{headers:{Authorization:"Bearer "+access}});if(meta.status===404)throw new Error("先にTASK CONTROLでOneDrive同期し、Masterを作成してください");if(!meta.ok)throw graphError(meta);
@@ -98,11 +196,37 @@ async function captureEntry(offline){
  }catch(error){setStatus("error",error.message+(saved?"｜端末内に保持しています。オンライン保存で再試行できます。":"｜端末内保存に失敗しました。入力は消去していません。"));}
  finally{state.busy=false;setBusy(false);if(saved){if(form.elements.continuous.checked)resetEntry();else $("backBtn").click();}}
 }
-$("queueCount").onclick=async()=>{try{await refreshQueue();const list=$("queueList");list.replaceChildren();if(!state.pending.length)list.textContent="未保存データはありません";for(const r of state.pending){const row=document.createElement("div");row.className="queue-row";const title=document.createElement("b");title.textContent=r.title;const detail=document.createElement("small");detail.textContent=r.category+(r.kind==="noltyMemo"?"｜"+(r.noltyMode==="weekly"?"Weekly":"Daily")+" "+r.noltyDate:"")+"｜"+new Date(r.now).toLocaleString("ja-JP",{timeZone:"Asia/Tokyo"})+"｜"+(r.calendarDone?"Outlook済 ":"")+(r.trelloDone?"Trello済 ":"")+"OneDrive未確認";row.append(title,detail);list.append(row);}$("queueDialog").showModal();}catch(e){setStatus("error",e.message);}};
+$("queueCount").onclick=async()=>{try{await refreshQueue();const list=$("queueList");list.replaceChildren();if(!state.pending.length)list.textContent="未保存データはありません";for(const r of state.pending){const row=document.createElement("div");row.className="queue-row";const title=document.createElement("b");title.textContent=r.title;const detail=document.createElement("small");detail.textContent=r.category+(r.kind==="noltyMemo"?"｜"+(r.noltyMode==="weekly"?"Weekly":"Daily")+" "+r.noltyDate:"")+"｜"+new Date(r.now).toLocaleString("ja-JP",{timeZone:"Asia/Tokyo"})+"｜"+(r.calendarDone?"Outlook済 ":"")+(r.trelloDone?"Trello済 ":"")+"OneDrive未確認";if(r.kind==="onenoteMemo")detail.textContent="OneNote｜"+r.oneNoteSection.label+(r.oneNoteAttempt==="uncertain"?"｜送信結果を確認してください":"");
+ row.append(title,detail);
+ if(r.kind==="onenoteMemo"&&r.oneNoteAttempt==="uncertain"){
+  for(const [label,sent] of [["OneNoteで登録済みを確認",true],["OneNoteで未登録を確認",false]]){
+   const button=document.createElement("button");button.type="button";button.textContent=label;
+   button.onclick=async()=>{
+    if(state.busy)return;
+    const message=sent?"OneNoteの保存先に同じ本文のページがあることを確認しましたか？":"OneNoteの保存先にページがないことを確認しましたか？ 次のオンライン保存で再送します。";
+    if(!window.confirm(message))return;
+    state.busy=true;setBusy(true);
+    try{
+     await withSyncLock(async()=>{
+      const current=(await listRecords()).find(item=>item.id===r.id);
+      if(!current||current.oneNoteAttempt!=="uncertain")return;
+      if(sent)await removeRecord(current.id);
+      else{delete current.oneNoteAttempt;await savePending(current);}
+      await refreshQueue();channel?.postMessage("changed");
+     });
+     $("queueDialog").close();
+     setStatus("success",sent?"OneNoteの登録確認を反映しました":"オンライン保存から再送できます");
+    }catch(e){setStatus("error",e.message);}
+    finally{state.busy=false;setBusy(false);}
+   };
+   row.append(button);
+  }
+ }
+ list.append(row);}$("queueDialog").showModal();}catch(e){setStatus("error",e.message);}};
 $("queueClose").onclick=()=>$("queueDialog").close();
 document.querySelectorAll("[data-mode]").forEach(button=>button.onclick=()=>setMode(button.dataset.mode));
 $("templateButtons").onclick=event=>{const button=event.target.closest("[data-template-id]");if(!button)return;const item=state.templates.find(template=>template.id===button.dataset.templateId);if(item)insertTemplate(item);};
-$("backBtn").onclick=()=>{$("capture").classList.add("hidden");$("choice").classList.remove("hidden");state.mode="";updateNoltyTarget();};
+$("backBtn").onclick=()=>{$("capture").classList.add("hidden");$("choice").classList.remove("hidden");state.mode="";updateNoltyTarget();updateOneNoteFields();};
 $("accountBtn").onclick=login;$("retryBtn").onclick=retryPending;
 form.onsubmit=event=>{event.preventDefault();captureEntry(false);};
 $("offlineBtn").onclick=()=>captureEntry(true);
