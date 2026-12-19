@@ -108,3 +108,14 @@ button:disabled{opacity:.55}select,input,textarea,.task-fields>label{min-width:0
 #oneNoteDialog::backdrop{background:#0009}
 #oneNoteSettings,#oneNoteDialog button,.queue-row button{border:1px solid #5f758859;border-radius:9px;background:#142536;color:#e6f2fa;padding:9px 12px}
 #oneNoteSettings{justify-self:start}
+@media(min-width:700px){.choice{grid-template-columns:repeat(6,minmax(0,1fr))}.choice button{grid-column:span 2}.choice button:nth-child(n+4){grid-column:span 3}}
+#sheetPanel{border:none;padding:0;margin:0;min-width:0}
+#sheetPanel[hidden],#oneNoteFields label[hidden]{display:none}
+#sheetPanel .nolty-options{margin-top:14px}
+#sheetHint{color:#adc1d4;font-size:.88rem}
+.sheetRow{display:flex;gap:6px;margin-top:14px}
+.sheetRow label{flex:1;min-width:0;gap:0}
+.sheetRow span{background:var(--band);color:#152941;padding:7px;border-radius:7px 7px 0 0}
+.sheetRow textarea{border-radius:0 0 7px 7px}
+#sheetPages textarea:disabled{opacity:1;background:#101e2e}
+@media(max-width:540px){.sheetRow{flex-direction:column}#sheetPanel .nolty-options label{font-size:.84rem}}

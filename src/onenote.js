@@ -28,6 +28,7 @@ export async function listOneNoteSections(access) {
 
 export function oneNotePageHtml(record) {
   const title = escapeHtml(record.title);
+  if(record.sheet)return `<!DOCTYPE html><html><head><title>${title}</title></head><body>${sheetHtml(record.sheet)}</body></html>`;
   const body = escapeHtml(record.notes).replace(/\r\n?|\n/g,"<br />");
   return `<!DOCTYPE html><html><head><title>${title}</title></head><body><p>${body}</p></body></html>`;
 }
@@ -52,4 +53,17 @@ export async function createOneNotePage(record, access, checkpoint) {
     await checkpoint(record);
   }
   throw new Error(`OneNoteへの登録を確認できません（HTTP ${response.status}）`);
+}
+
+function sheetHtml({name,color,blocks,values}) {
+  let index=0;
+  const band=/^#[0-9a-f]{6}$/i.test(color)?color:"#cce4fa";
+  return '<p style="color:#223b5b"><b>'+escapeHtml(name)+'</b></p>'+blocks.map(({labels,count})=>{
+    const head=labels.map(l=>`<td style="background-color:${band};width:${Math.floor(600/labels.length)}px"><p><b>${escapeHtml(l)}</b></p></td>`).join("");
+    const rows=Array.from({length:count},()=>"<tr>"+labels.map(l=>{
+      const value=escapeHtml(values[index++]||"").replace(/\r\n?|\n/g,"<br />");
+      return '<td><p'+(l==="次にやること"?' data-tag="to-do"':'')+'>'+(value||"&#160;")+'</p></td>';
+    }).join("")+"</tr>").join("");
+    return "<table><tr>"+head+"</tr>"+rows+"</table><p>&#160;</p>";
+  }).join("");
 }
