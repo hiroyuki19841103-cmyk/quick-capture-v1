@@ -28,9 +28,10 @@ export async function listOneNoteSections(access) {
 
 export function oneNotePageHtml(record) {
   const title = escapeHtml(record.title);
-  if(record.sheet)return `<!DOCTYPE html><html><head><title>${title}</title></head><body>${sheetHtml(record.sheet)}</body></html>`;
+  const tagLine=record.tags?'<p style="color:#12667a"><b>'+escapeHtml(record.tags)+'</b></p>':'';
+  if(record.sheet)return `<!DOCTYPE html><html><head><title>${title}</title></head><body>${tagLine}${sheetHtml(record.sheet)}</body></html>`;
   const body = escapeHtml(record.notes).replace(/\r\n?|\n/g,"<br />");
-  return `<!DOCTYPE html><html><head><title>${title}</title></head><body>${record.tags?'<p style="color:#12667a"><b>'+escapeHtml(record.tags)+'</b></p>':''}<p>${body}</p></body></html>`;
+  return `<!DOCTYPE html><html><head><title>${title}</title></head><body>${tagLine}<p>${body}</p></body></html>`;
 }
 
 export async function createOneNotePage(record, access, checkpoint) {

@@ -8,49 +8,80 @@ const templates=[
  ["意思決定・判断根拠","#f8d4d5","決定事項",["選択肢","利点","懸念",2],"判断根拠","見直す条件"]
 ].map(([name,color,...blocks])=>({name,color,blocks:blocks.map(b=>typeof b==="string"?{labels:[b],count:1}:{labels:b.slice(0,-1),count:b.at(-1)})}));
 
-export function setupTemplates($,date){
- $("choice").insertAdjacentHTML("beforeend",'<button type="button" data-mode="sheet"><span class="mode-icon">▥</span><b>OneNoteテンプレート</b><small>空のまま送る／入力して送る</small></button>');
- $("oneNoteFields").insertAdjacentHTML("beforeend",`<fieldset id="sheetPanel" disabled hidden>
- <label>テンプレート<select id="sheetType">${templates.map((t,i)=>`<option value="${i}">0${i+1}　${t.name}</option>`).join("")}</select></label>
- <div class="nolty-options"><label><input type="radio" name="sheetMode" value="blank" checked>空のまま送る</label><label><input type="radio" name="sheetMode" value="fill">入力して送る</label></div>
- <p id="sheetHint"></p><div id="sheetPages"></div></fieldset>`);
- const panel=$("sheetPanel"),choice=$("sheetType");
- const pages=templates.map(({blocks,color})=>{
-  const page=document.createElement("div");
-  page.style.setProperty("--band",color);
-  page.innerHTML='<label>ページタイトル（省略可）<input maxlength="160"></label>'+blocks.map(({labels,count})=>
-   Array.from({length:count},(_,i)=>`<div class="sheetRow">${labels.map(l=>`<label><span>${l}${count>1?" "+(i+1):""}</span><textarea maxlength="20000" rows="${count>1?2:3}"></textarea></label>`).join("")}</div>`).join("")).join("");
-  $("sheetPages").append(page);
-  return page;
- });
- const blank=()=>panel.querySelector(":checked[type=radio]").value==="blank";
- const current=()=>pages[choice.value];
- function refresh(){
-  if(panel.disabled)return;
-  const empty=blank();
-  pages.forEach(p=>{
-   p.hidden=p!==current();
-   p.querySelectorAll("input,textarea").forEach(el=>el.disabled=p.hidden||empty);
-  });
-  current().querySelector("input").placeholder=templates[choice.value].name+"　"+date();
-  $("sheetHint").textContent=empty?"項目の確認用です。入力済みのタイトル・内容は送信しません。":"必要な項目だけ入力できます。空欄はOneNoteで追記できます。";
-  $("submitBtn").textContent=empty?"空のテンプレートを送信":"入力内容を送信";
- }
- panel.onchange=refresh;
- return {
-  show(active){
-   panel.hidden=panel.disabled=!active;
-   if(active)refresh();else $("submitBtn").textContent="登録して同期";
-  },
-  clear(){if(!blank())current().querySelectorAll("input,textarea").forEach(el=>el.value="");refresh();},
-  read(){
-   const {name,color,blocks}=templates[choice.value];
-   const empty=blank(),page=current();
-   const title=(!empty&&page.querySelector("input").value.trim())||name+"　"+date();
-   const values=Array.from(page.querySelectorAll("textarea"),el=>empty?"":el.value.trim());
-   if(!empty&&!values.some(Boolean)&&!page.querySelector("input").value.trim())throw Error("入力するか「空のまま送る」を選択してください");
-   if(values.join("").length>20000)throw Error("本文は合計20,000文字以内にしてください");
-   return {title,category:"OneNoteテンプレート",notes:name,sheet:{name,color,blocks,values,empty}};
+export function setupTemplates($,form,date){
+ const title=form.elements.oneNoteTitle,body=form.elements.oneNoteBody
+ $('noteSummary').insertAdjacentHTML('afterend',`<label>入力テンプレート<select id="sheetType">
+ <option value="">なし（自由入力）</option>
+ ${templates.map((t,i)=>`<option value="${i}">0${i+1}　${t.name}</option>`).join('')}</select></label>
+ <div id="sheetOptions" hidden><div class="nolty-options">
+ <label><input type="radio" name="sheetMode" value="fill" checked>入力して送る</label>
+ <label><input type="radio" name="sheetMode" value="blank">空のまま送る</label></div>
+ <small id="sheetHint"></small></div>`)
+ body.closest('label').insertAdjacentHTML('afterend','<div id="sheetPages"></div>')
+ const choice=$('sheetType'),pages=$('sheetPages'),mode=form.elements.sheetMode
+ let selected='',active=false,locked=false
+ const fields=()=>Array.from(pages.querySelectorAll('textarea'))
+ const blank=()=>selected!==''&&mode.value==='blank'
+ function render(){
+  const t=templates[selected]
+  pages.replaceChildren()
+  if(t){
+   pages.style.setProperty('--band',t.color)
+   for(const {labels,count} of t.blocks){
+    for(let n=1;n<=count;n++){
+     const line=document.createElement('div');line.className='sheetRow'
+     for(const label of labels){
+      const cell=document.createElement('label'),head=document.createElement('span'),text=document.createElement('textarea')
+      head.textContent=label+(count>1?' '+n:'')
+      text.rows=count>1?2:3;text.maxLength=20000
+      cell.append(head,text);line.append(cell)
+     }
+     pages.append(line)
+    }
+   }
   }
- };
+  refresh()
+ }
+ function refresh(){
+  const free=selected==='',off=!active||locked
+  choice.disabled=off;choice.value=selected
+  $('sheetOptions').hidden=free
+  for(const radio of mode)radio.disabled=off||free
+  title.disabled=off;title.placeholder=free?'':templates[selected].name+'　'+date()
+  title.closest('label').firstChild.nodeValue=free?'タイトル（省略時は本文の１行目）':'タイトル（省略時はテンプレート名＋日付）'
+  body.closest('label').hidden=!free;body.disabled=off||!free;body.required=active&&free
+  for(const field of fields())field.disabled=off||blank()
+  $('sheetHint').textContent=blank()?'タイトルとタグを付けて、入力欄を空のまま送ります。':'必要な項目だけ入力してください。空欄はOneNoteで追記できます。'
+  $('submitBtn').textContent=active&&blank()?'空のテンプレートを送信':'登録して同期'
+ }
+ const dirty=()=>fields().some(el=>el.value.trim())
+ choice.onchange=()=>{
+  if(choice.value===selected)return
+  if(dirty()&&!confirm('入力したテンプレートの内容を破棄して切り替えますか？')){choice.value=selected;return}
+  if(selected===''&&body.value.trim()){
+   if(!confirm('自由入力の本文をテンプレートの先頭欄へ移しますか？')){choice.value='';return}
+  }
+  selected=choice.value;mode.value='fill';render()
+  if(selected!==''&&body.value){fields()[0].value=body.value;body.value=''}
+ }
+ for(const radio of mode)radio.onchange=()=>{
+  if(blank()&&dirty()){
+   if(!confirm('入力済みの各欄を消去し、空のテンプレートに切り替えますか？'))mode.value='fill'
+   else fields().forEach(el=>el.value='')
+  }
+  refresh()
+ }
+ return {
+  show(on){active=on;refresh()},
+  busy(flag){locked=flag;refresh()},
+  clear(){selected='';mode.value='fill';render()},
+  read(){
+   if(selected==='')return null
+   const {name,color,blocks}=templates[selected],empty=blank()
+   const values=fields().map(el=>empty?'':el.value.trim())
+   if(!empty&&!values.some(Boolean)&&!title.value.trim())throw Error('入力するか「空のまま送る」を選択してください')
+   if(values.join('').length>20000)throw Error('本文は合計20,000文字以内にしてください')
+   return {title:title.value.trim()||name+'　'+date(),category:'OneNoteテンプレート',notes:name,sheet:{name,color,blocks,values,empty}}
+  }
+ }
 }

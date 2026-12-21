@@ -6,7 +6,7 @@ V2.2と同じ配信元・ブラウザ・Microsoftアカウントで更新して�
 旧版の単一送信先設定を新しい30枠へ自動転用することはありません。
 
 ■ 配置
-従来のViteプロジェクトではsrcを更新（note-templates.jsを削除、capture-notes.jsを追加）。
+従来のViteプロジェクトではsrcを更新（note-templates.jsを含め、capture-notes.jsを追加）。
 package.jsonとpackage-lock.jsonも更新。既存の環境固有設定は照合してください。
 Node 22.12以上でnpm ci、npm run build。静的配信はdistの中身をサイトのルートへ配置。
 公開先のURLとEntraアプリはV2.2と同じ想定。V3.0が表示されなければ一度全タブを閉じ再起動。

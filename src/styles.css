@@ -133,3 +133,13 @@ button:disabled{opacity:.55}select,input,textarea,.task-fields>label{min-width:0
 #oneNoteDialog #saveBar{position:sticky;bottom:0;background:#0e1d2b;padding:4px}
 @media(max-width:980px){#oneNoteFields:not(.hidden){grid-template-columns:100%}}
 @media(max-width:610px){.ntGrid:not(#books){grid-template-columns:repeat(2,minmax(0,1fr))}.ntGrid button,#choice small{font-size:.76rem;padding:7px 3px}#choice b{font-size:.94rem}.wideNote{padding:12px 8px}#oneNoteFields textarea{min-height:150px;height:180px}}
+#oneNoteFields [hidden]{display:none!important}
+#sheetType{width:100%;min-width:0;padding:12px;border-radius:10px;background:#172e42;color:#eef6fb;border:1px solid #375168;font-size:.93rem}
+#oneNoteFields #sheetOptions label{margin:0;padding:4px;font-size:.86rem}
+#sheetHint{display:block;color:#a7c4d8;margin:10px 0;line-height:1.6}
+.sheetRow{display:flex;gap:8px;margin-top:12px}
+#oneNoteFields .sheetRow label{flex:1;min-width:0;gap:0;margin:0}
+.sheetRow span{background:var(--band);color:#152941;padding:8px;border-radius:8px 8px 0 0;font-weight:700}
+#oneNoteFields .sheetRow textarea{border-radius:0 0 8px 8px;min-height:66px;height:auto;resize:vertical;width:100%;padding:9px}
+#sheetPages textarea:disabled{opacity:1;background:#101e2e}
+@media(max-width:570px){.sheetRow{flex-direction:column}#oneNoteFields #sheetOptions label{font-size:.78rem}}

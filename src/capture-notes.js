@@ -1,8 +1,9 @@
+import {setupTemplates} from './note-templates.js'
 import {listOneNoteSections,ONE_NOTE_SCOPES} from './onenote.js'
 const books=['MYSELF','全景','LOCAL'], pages='📝 記録・事実|💡 気付き・違和感|❓ 問い|🧪 仮説|🌱 構想・アイデア|🔍 検討・分析|⚖️ 判断・決定|📐 知識・原理|🛠️ 手順・方法|🎯 結果・検証|🪞 振り返り|📚 資料・参照|📂 案件'.split('|'), goals='🛡️ 防衛|💰 収益|💪 能力|🏗️ 構造|🔭 探索|🔄 ルーティン|📦 その他'.split('|')
 const num=n=>String(n).padStart(2,'0'), codes=b=>b===2?['00']:[...Array.from({length:12+b},(_,i)=>num(i)),'90','99']
 const cloud='https://graph.microsoft.com/v1.0/me/drive/special/approot:/QuickCapture-OneNote-v3.json'
-export function setupNotes($,form,state,token){
+export function setupNotes($,form,state,token,date){
  document.querySelector('.connection-bar').insertAdjacentHTML('beforeend','<button type="button" id="noteConfig">OneNote接続設定</button><span id="noteBadge">未設定</span>')
  $('noltyFields').insertAdjacentHTML('afterend',`<section id="oneNoteFields" class="hidden">
  <div><div class="ntHead">01　ノートブック</div><div class="ntGrid" id="books"></div>
@@ -45,13 +46,14 @@ export function setupNotes($,form,state,token){
  $('noteSummary').textContent=text
  }
  $('dest').onchange=draw
- function clear(){form.elements.oneNoteTitle.value=form.elements.oneNoteBody.value='';selectBook(-1);draw()}
+ const sheets=setupTemplates($,form,date)
+ function clear(){sheets.clear();form.elements.oneNoteTitle.value=form.elements.oneNoteBody.value='';selectBook(-1);draw()}
  function show(active){
  $('oneNoteFields').classList.toggle('hidden',!active);document.querySelector('.app-shell').classList.toggle('wideNote',active)
- form.elements.oneNoteTitle.disabled=form.elements.oneNoteBody.disabled=!active;form.elements.oneNoteBody.required=active
+ sheets.show(active)
  if(active){if(b>=0)$('dest').disabled=b===2||!Object.keys(config?.maps[b].links||{}).length;const latest=read();if(JSON.stringify(config)!==JSON.stringify(latest)||b<0){config=latest;selectBook(-1)}draw();badge()}
  }
- function busy(flag){$('noteConfig').disabled=flag;for(const el of $('oneNoteFields').querySelectorAll('button,input,textarea'))el.disabled=flag||(el.tagName!=='BUTTON'&&state.mode!=='onenote');if(flag)$('dest').disabled=true;else if(b>=0)$('dest').disabled=b===2||!config?.maps[b].links[$('dest').value]&&!$('dest').value&&$('dest').length===1}
+ function busy(flag){$('noteConfig').disabled=flag;for(const el of $('oneNoteFields').querySelectorAll('button,input,textarea'))el.disabled=flag||(el.tagName!=='BUTTON'&&state.mode!=='onenote');if(flag)$('dest').disabled=true;else if(b>=0)$('dest').disabled=b===2||!config?.maps[b].links[$('dest').value]&&!$('dest').value&&$('dest').length===1;sheets.busy(flag)}
  show(false)
  function check(id){if(!id||id!==account())throw Error('Microsoftログイン後に再取得してください')}
  async function request(id,data){
@@ -146,5 +148,5 @@ export function setupNotes($,form,state,token){
  if(share)await request(owner,c)
  apply(owner,c);dialog.close()
  })
- return {busy,show,restore,destination,clear,badge}
+ return {busy,show,restore,destination,clear,badge,readTemplate:sheets.read}
 }
