@@ -6,7 +6,7 @@ const escapeHtml = value => String(value).replace(/[&<>"']/g, char =>
 
 export async function listOneNoteSections(access) {
   const sections = [];
-  let next = root + "/sections?$select=id,displayName&$expand=parentNotebook($select=displayName),parentSectionGroup($select=displayName)";
+  let next = root + "/sections?$select=id,displayName&$expand=parentNotebook($select=id,displayName),parentSectionGroup($select=displayName)";
   while (next) {
     const url = new URL(next);
     if (url.origin !== "https://graph.microsoft.com" || !url.pathname.startsWith("/v1.0/")) {
@@ -19,7 +19,7 @@ export async function listOneNoteSections(access) {
       if (!section.id || !section.displayName) continue;
       const book = section.parentNotebook?.displayName || "ノートブック";
       const label = [book, section.parentSectionGroup?.displayName, section.displayName].filter(Boolean).join(" → ");
-      sections.push({id:section.id, label, book, name:section.displayName});
+      if(section.parentNotebook?.id)sections.push({bookId:section.parentNotebook.id,id:section.id, label, book, name:section.displayName});
     }
     next = data["@odata.nextLink"];
   }
@@ -30,7 +30,7 @@ export function oneNotePageHtml(record) {
   const title = escapeHtml(record.title);
   if(record.sheet)return `<!DOCTYPE html><html><head><title>${title}</title></head><body>${sheetHtml(record.sheet)}</body></html>`;
   const body = escapeHtml(record.notes).replace(/\r\n?|\n/g,"<br />");
-  return `<!DOCTYPE html><html><head><title>${title}</title></head><body><p>${body}</p></body></html>`;
+  return `<!DOCTYPE html><html><head><title>${title}</title></head><body>${record.tags?'<p style="color:#12667a"><b>'+escapeHtml(record.tags)+'</b></p>':''}<p>${body}</p></body></html>`;
 }
 
 export async function createOneNotePage(record, access, checkpoint) {

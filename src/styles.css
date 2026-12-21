@@ -109,13 +109,27 @@ button:disabled{opacity:.55}select,input,textarea,.task-fields>label{min-width:0
 #oneNoteSettings,#oneNoteDialog button,.queue-row button{border:1px solid #5f758859;border-radius:9px;background:#142536;color:#e6f2fa;padding:9px 12px}
 #oneNoteSettings{justify-self:start}
 @media(min-width:700px){.choice{grid-template-columns:repeat(6,minmax(0,1fr))}.choice button{grid-column:span 2}.choice button:nth-child(n+4){grid-column:span 3}}
-#sheetPanel{border:none;padding:0;margin:0;min-width:0}
-#sheetPanel[hidden],#oneNoteFields label[hidden]{display:none}
-#sheetPanel .nolty-options{margin-top:14px}
-#sheetHint{color:#adc1d4;font-size:.88rem}
-.sheetRow{display:flex;gap:6px;margin-top:14px}
-.sheetRow label{flex:1;min-width:0;gap:0}
-.sheetRow span{background:var(--band);color:#152941;padding:7px;border-radius:7px 7px 0 0}
-.sheetRow textarea{border-radius:0 0 7px 7px}
-#sheetPages textarea:disabled{opacity:1;background:#101e2e}
-@media(max-width:540px){.sheetRow{flex-direction:column}#sheetPanel .nolty-options label{font-size:.84rem}}
+#choice{grid-template-columns:repeat(2,minmax(0,1fr));min-height:auto}
+#choice button{grid-column:auto;min-width:0}
+.connection-bar{flex-wrap:wrap}
+.wideNote{width:min(1170px,100%)}
+#oneNoteFields:not(.hidden){display:grid;grid-template-columns:1.24fr 1fr;gap:22px}
+#oneNoteFields>div{min-width:0}
+#oneNoteFields label{margin:15px 0}
+.ntHead,#mapping h3{margin:14px 0 8px;font-weight:700;font-size:.94rem}
+.ntHead small{font-weight:400;color:#8cbdcf}
+.ntGrid{display:grid;gap:7px;grid-template-columns:repeat(3,minmax(0,1fr))}
+.ntGrid button,#mapping select,#dest{font:inherit;color:#eef6fb;background:#172e42;border:1px solid #375168;padding:11px 7px;border-radius:10px;font-size:.85rem;min-width:0;min-height:44px}
+.ntGrid button{text-align:left}
+#books button{text-align:center;font-weight:bold}
+.ntGrid [aria-pressed=true],#oneNoteDialog #saveNotes{background:#104652;border-color:#48dddc;color:#96ffff}
+.ntGrid [aria-pressed=true]:after{content:" ✓"}
+#goalTags [aria-pressed=true]{background:#44351d;border-color:#ffb949;color:#ffdc98}
+#noteSummary,#noteMsg,#total{padding:12px 10px;color:#82e3ed;background:#081929;border-left:3px solid #31bed0;line-height:1.8;overflow-wrap:anywhere}
+#dest,#mapping select{width:100%}
+#mapping label{display:grid;grid-template-columns:26px 1fr;align-items:center;margin:4px}
+#mapping summary{cursor:pointer;padding:10px;color:#8edadd}
+#oneNoteDialog button{margin:4px 0}
+#oneNoteDialog #saveBar{position:sticky;bottom:0;background:#0e1d2b;padding:4px}
+@media(max-width:980px){#oneNoteFields:not(.hidden){grid-template-columns:100%}}
+@media(max-width:610px){.ntGrid:not(#books){grid-template-columns:repeat(2,minmax(0,1fr))}.ntGrid button,#choice small{font-size:.76rem;padding:7px 3px}#choice b{font-size:.94rem}.wideNote{padding:12px 8px}#oneNoteFields textarea{min-height:150px;height:180px}}
