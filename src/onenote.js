@@ -56,7 +56,8 @@ export async function createOneNotePage(record, access, checkpoint) {
   throw new Error(`OneNoteへの登録を確認できません（HTTP ${response.status}）`);
 }
 
-function sheetHtml({name,color,blocks,values}) {
+function sheetHtml({name,color,blocks,values,kind}) {
+  if(kind==="project08")return projectHtml(blocks,values);
   let index=0;
   const band=/^#[0-9a-f]{6}$/i.test(color)?color:"#cce4fa";
   return '<p style="color:#223b5b"><b>'+escapeHtml(name)+'</b></p>'+blocks.map(({labels,count})=>{
@@ -67,4 +68,23 @@ function sheetHtml({name,color,blocks,values}) {
     }).join("")+"</tr>").join("");
     return "<table><tr>"+head+"</tr>"+rows+"</table><p>&#160;</p>";
   }).join("");
+}
+
+function projectHtml(blocks,values) {
+  let index=0;
+  const lines=text=>escapeHtml(text||'').replace(/\r\n?|\n/g,'<br />');
+  const next=()=>lines(values[index++])||'&#160;';
+  return blocks.map(({heading,hint,labels},i)=>{
+    let html='<p style="font-size:15pt;color:#193955"><b>'+escapeHtml(heading)+'</b></p>';
+    if(hint)html+='<p style="font-size:10pt;color:#697582"><i>'+lines(hint)+'</i></p>';
+    if(i===0){
+      html+='<table><tr><td style="background-color:#d4e8f6"><b>項目</b></td><td style="background-color:#d4e8f6"><b>内容</b></td></tr>'+
+        labels.map(label=>'<tr><td style="width:150px"><p>'+escapeHtml(label)+'</p></td><td style="width:330px"><p>'+next()+'</p></td></tr>').join('')+'</table>';
+    }else if(i===7){
+      html+='<ul>'+labels.map(label=>'<li>'+escapeHtml(label)+'　'+next()+'</li>').join('')+'</ul>';
+    }else if(i===8){
+      html+='<ul><li>'+next()+'</li></ul>';
+    }else html+='<p>'+next()+'</p>';
+    return html+'<p>&#160;</p>';
+  }).join('');
 }

@@ -20,6 +20,11 @@ export function setupTemplates($,form,date){
  body.closest('label').insertAdjacentHTML('afterend','<div id="sheetPages"></div>')
  const choice=$('sheetType'),pages=$('sheetPages'),mode=form.elements.sheetMode
  let selected='',active=false,locked=false
+ let allowed=false
+ const project=()=>selected===projectKey
+ const option=choice.querySelector('[value="'+projectKey+'"]')
+ option.hidden=option.disabled=true
+ const warning='案件登録は「全景 → 08 → P13 案件 → 目的タグ」を選択してください。'
  const fields=()=>Array.from(pages.querySelectorAll('textarea'))
  const blank=()=>selected!==''&&mode.value==='blank'
  function render(){
@@ -27,7 +32,31 @@ export function setupTemplates($,form,date){
   pages.replaceChildren()
   if(t){
    pages.style.setProperty('--band',t.color)
-   for(const {labels,count} of t.blocks){
+   if(project()){
+    for(const {heading,hint,labels} of t.blocks){
+     const section=document.createElement('section')
+     const head=document.createElement('h3')
+     head.textContent=heading
+     section.append(head)
+     if(hint){
+      const guide=document.createElement('small')
+      guide.style.whiteSpace='pre-line'
+      guide.textContent=hint
+      section.append(guide)
+     }
+     for(const label of labels){
+      const cell=document.createElement('label'),text=document.createElement('textarea')
+      cell.textContent=label
+      text.rows=label?1:3
+      text.style.minHeight=label?'44px':'88px'
+      text.maxLength=20000
+      text.setAttribute('aria-label',label||heading)
+      cell.append(text)
+      section.append(cell)
+     }
+     pages.append(section)
+    }
+   }else for(const {labels,count} of t.blocks){
     for(let n=1;n<=count;n++){
      const line=document.createElement('div');line.className='sheetRow'
      for(const label of labels){
@@ -52,6 +81,12 @@ export function setupTemplates($,form,date){
   body.closest('label').hidden=!free;body.disabled=off||!free;body.required=active&&free
   for(const field of fields())field.disabled=off||blank()
   $('sheetHint').textContent=blank()?'タイトルとタグを付けて、入力欄を空のまま送ります。':'必要な項目だけ入力してください。空欄はOneNoteで追記できます。'
+  title.required=active&&project()
+  if(project()){
+   title.closest('label').firstChild.nodeValue='案件名（必須）'
+   title.placeholder='例　A社　新規ガスタービン部品立上げ'
+   $('sheetHint').textContent=allowed?'案件名だけで登録できます。空欄も含めて全11項目と概要を送信します。':warning
+  }
   $('submitBtn').textContent=active&&blank()?'空のテンプレートを送信':'登録して同期'
  }
  const dirty=()=>fields().some(el=>el.value.trim())
@@ -59,10 +94,10 @@ export function setupTemplates($,form,date){
   if(choice.value===selected)return
   if(dirty()&&!confirm('入力したテンプレートの内容を破棄して切り替えますか？')){choice.value=selected;return}
   if(selected===''&&body.value.trim()){
-   if(!confirm('自由入力の本文をテンプレートの先頭欄へ移しますか？')){choice.value='';return}
+   if(!confirm(choice.value===projectKey?'本文を「02 背景・経緯」に移しますか？':'自由入力の本文をテンプレートの先頭欄へ移しますか？')){choice.value='';return}
   }
   selected=choice.value;mode.value='fill';render()
-  if(selected!==''&&body.value){fields()[0].value=body.value;body.value=''}
+  if(selected!==''&&body.value){fields()[project()?6:0].value=body.value;body.value=''}
  }
  for(const radio of mode)radio.onchange=()=>{
   if(blank()&&dirty()){
@@ -72,16 +107,38 @@ export function setupTemplates($,form,date){
   refresh()
  }
  return {
+  allowProject(on){
+   allowed=on
+   option.hidden=option.disabled=!on
+   if(project())refresh()
+  },
   show(on){active=on;refresh()},
   busy(flag){locked=flag;refresh()},
   clear(){selected='';mode.value='fill';render()},
   read(){
    if(selected==='')return null
+   if(project()&&!allowed)throw Error(warning)
+   if(project()&&!title.value.trim())throw Error('案件名を入力してください')
    const {name,color,blocks}=templates[selected],empty=blank()
    const values=fields().map(el=>empty?'':el.value.trim())
    if(!empty&&!values.some(Boolean)&&!title.value.trim())throw Error('入力するか「空のまま送る」を選択してください')
    if(values.join('').length>20000)throw Error('本文は合計20,000文字以内にしてください')
-   return {title:title.value.trim()||name+'　'+date(),category:'OneNoteテンプレート',notes:name,sheet:{name,color,blocks,values,empty}}
+   return {title:title.value.trim()||name+'　'+date(),category:'OneNoteテンプレート',notes:name,sheet:{name,color,blocks,values,empty,...(project()?{kind:'project08'}:{})}}
   }
  }
 }
+
+const projectKey=String(templates.length)
+templates.push({name:'案件登録',color:'#d4e8f6',blocks:[
+ ['01｜📋 基本情報','',['発生日','起点・依頼元','関係者・関係部門','推進責任者','期限・目標時期','工番・管理番号']],
+ ['02｜🌳 背景・経緯','何が起こり、なぜこの案件が発生したのか。'],
+ ['03｜🎯 目的・到達点','何のために取り組むのか。\n何をもって完了とするのか。'],
+ ['04｜📍 現状・事実','現時点で確認できていること。'],
+ ['05｜⚠️ 課題・制約条件','解決すべきこと、障壁、守るべき条件。'],
+ ['06｜🧭 方針・推進方法','どのような考え方で、どのように進めるか。'],
+ ['07｜⚖️ 判断・決定事項','何を決めたのか。\nなぜそう決めたのか。'],
+ ['08｜🔗 関連情報・リンク','',['関連OneNoteページ','OneDrive資料','関連案件','メール・議事録','その他']],
+ ['09｜🕒 経過記録','YYYY/MM/DD'],
+ ['10｜🏁 結果・着地','最終的にどうなったのか。'],
+ ['11｜💎 振り返り・再利用資産','得られた知見、今後に活かせること。']
+].map(([heading,hint,labels])=>({heading,hint,labels:labels||[''],count:1}))})
