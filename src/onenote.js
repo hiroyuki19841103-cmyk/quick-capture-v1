@@ -56,7 +56,8 @@ export async function createOneNotePage(record, access, checkpoint) {
   throw new Error(`OneNoteへの登録を確認できません（HTTP ${response.status}）`);
 }
 
-function sheetHtml({name,color,blocks,values,kind}) {
+function sheetHtml({name,color,blocks,values,kind,trigger}) {
+  if(kind==="thinking31")return thinkingHtml(blocks,values,trigger);
   if(kind==="project08")return projectHtml(blocks,values);
   let index=0;
   const band=/^#[0-9a-f]{6}$/i.test(color)?color:"#cce4fa";
@@ -87,4 +88,9 @@ function projectHtml(blocks,values) {
     }else html+='<p>'+next()+'</p>';
     return html+'<p>&#160;</p>';
   }).join('');
+}
+
+function thinkingHtml(blocks,values,trigger){
+ const lines=v=>escapeHtml(v||'').replace(/\r\n?|\n/g,'<br />');
+ return '<p style="color:#193955"><b>思考起動装置</b></p><p>'+lines(trigger)+'</p>'+blocks.map(({heading,hint},i)=>'<p style="font-size:14pt;color:#193955"><b>'+escapeHtml(heading)+'</b></p><p style="color:#697582">'+lines(hint)+'</p><p>'+(lines(values[i])||'&#160;')+'</p>').join('');
 }

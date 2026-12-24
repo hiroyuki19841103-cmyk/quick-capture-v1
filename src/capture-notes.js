@@ -40,6 +40,7 @@ export function setupNotes($,form,state,token,date){
  return {...d,accountId:config.accountId,tags}
  }
  function draw(){
+ sheets.allowLocal(b===2)
  sheets.allowProject(required()&&!!g&&$("dest").value==="08")
  $('pageBox').hidden=b<0||b===2;$('goalBox').hidden=!required()
  ;['books','pageTags','goalTags'].forEach((id,j)=>Array.from($(id).children).forEach((el,i)=>el.setAttribute('aria-pressed',i===[b,p-1,g-1][j])))

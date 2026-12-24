@@ -143,3 +143,7 @@ button:disabled{opacity:.55}select,input,textarea,.task-fields>label{min-width:0
 #oneNoteFields .sheetRow textarea{border-radius:0 0 8px 8px;min-height:66px;height:auto;resize:vertical;width:100%;padding:9px}
 #sheetPages textarea:disabled{opacity:1;background:#101e2e}
 @media(max-width:570px){.sheetRow{flex-direction:column}#oneNoteFields #sheetOptions label{font-size:.78rem}}
+
+.thinkingTrigger{white-space:pre-line;line-height:1.65;padding:12px;border:1px solid #6486a4;border-radius:8px;margin:10px 0;color:inherit;font-size:.95rem}
+
+.thinkingBlock{margin:12px 0}.thinkingBlock h3{font-size:1rem;margin:0 0 4px}.thinkingBlock small{display:block;line-height:1.5}.thinkingBlock textarea{width:100%;resize:vertical}
