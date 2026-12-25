@@ -147,3 +147,20 @@ button:disabled{opacity:.55}select,input,textarea,.task-fields>label{min-width:0
 .thinkingTrigger{white-space:pre-line;line-height:1.65;padding:12px;border:1px solid #6486a4;border-radius:8px;margin:10px 0;color:inherit;font-size:.95rem}
 
 .thinkingBlock{margin:12px 0}.thinkingBlock h3{font-size:1rem;margin:0 0 4px}.thinkingBlock small{display:block;line-height:1.5}.thinkingBlock textarea{width:100%;resize:vertical}
+
+#choice .meeting-link {
+  grid-column:1/-1; display:flex; align-items:center; gap:14px;
+  padding:16px 20px; border-radius:18px; text-decoration:none;
+  border:1px solid #38767c; background:linear-gradient(115deg,#163942,#102633);
+  color:#f3ffff;
+}
+.meeting-link svg,.meeting-open {color:#8ee4d9;flex:none}
+#choice .meeting-link small {display:block;padding:0;margin-top:3px;text-align:left;color:#aed2d4;font-size:.72rem;letter-spacing:.08em}
+.meeting-open {margin-left:auto;display:flex;gap:8px;align-items:center;font-size:.82rem}
+.meeting-open span:last-child {font-size:1.3rem}
+#choice .meeting-link:is(:hover,:active) {border-color:#77ddd3}
+.meeting-link:focus-visible {outline:3px solid #8ee4d9;outline-offset:3px}
+@media(max-width:480px){
+  #choice .meeting-link {padding:14px 12px;gap:8px}
+  .meeting-open span:first-child {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+}
