@@ -30,6 +30,15 @@ export function oneNotePageHtml(record) {
   const title = escapeHtml(record.title);
   const tagLine=record.tags?'<p style="color:#12667a"><b>'+escapeHtml(record.tags)+'</b></p>':'';
   if(record.sheet)return `<!DOCTYPE html><html><head><title>${title}</title></head><body>${tagLine}${sheetHtml(record.sheet)}</body></html>`;
+  if(record.meetingHash){
+    const parts=record.notes.split(/\r?\n/).map(line=>{
+      const safe=escapeHtml(line);
+      if(/^■ \d+｜/.test(line))return '<h2 style="color:#175476">'+safe+'</h2>';
+      if(line.startsWith("【"))return '<p><b>'+safe+'</b></p>';
+      return '<p>'+(safe||'&#160;')+'</p>';
+    });
+    return `<!DOCTYPE html><html><head><title>${title}</title></head><body>${tagLine}${parts.join("")}</body></html>`;
+  }
   const body = escapeHtml(record.notes).replace(/\r\n?|\n/g,"<br />");
   return `<!DOCTYPE html><html><head><title>${title}</title></head><body>${tagLine}<p>${body}</p></body></html>`;
 }
