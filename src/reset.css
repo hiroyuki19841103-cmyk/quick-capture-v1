@@ -1,0 +1,28 @@
+#choice{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;min-height:0;padding:16px 0}
+#choice button{min-height:112px;padding:14px 5px;gap:5px;border-radius:16px}
+#choice .mode-icon{font-size:24px}
+#choice b{font-size:clamp(.93rem,3.7vw,1.2rem)}
+#choice small{font-size:.76rem}
+#choice #openMeeting{grid-column:1/-1;min-height:64px;padding:12px}
+.groupTitle{grid-column:1/-1;color:#9ab6cb;letter-spacing:.12em;font-size:.78rem;margin:8px 0 1px}
+#choice #expand{background:linear-gradient(120deg,#402e28,#201f26);border-color:#915b3c}
+#choice #focusNow{background:linear-gradient(120deg,#13364b,#102434);border-color:#347e99}
+#expand span,#focusNow span{letter-spacing:.16em;font-size:.78rem;color:#ffbb76}
+#focusNow span{color:#78defa}
+#resetBox{padding:12px 0 48px;overflow-wrap:anywhere}
+#resetBox button{border:1px solid #395468;color:#d1e6f4;background:#14283a;padding:10px;border-radius:10px;font-size:.88rem;min-height:42px;cursor:pointer}
+#resetBox .primary,#resetBox button[aria-pressed=true]{background:#74d9ef;color:#072132;font-weight:700}
+#resetBox .primary,#finish{width:100%;margin-top:10px}
+#resetBox .origin{display:grid;position:sticky;top:0;z-index:3;background:#09131efa;padding:16px 0;color:#88def1}
+#resetBox article,#summary:not(:empty){background:#101e2d;border:1px solid #324558;border-radius:16px;padding:14px;display:grid;gap:12px;margin-top:16px}
+#summary:not(:empty){color:#9bbad0;font-size:.84rem;line-height:1.8;border-color:#397b91}
+#summary h3{margin:0;color:#a5edff;font-size:1.12rem}
+#resetBox small,#resetBox p{color:#96aec3;font-size:.82rem}
+#resetBox .prompt{color:#b1e6ef;margin:0;font-size:.95rem}
+#resetBox .rline,#resetBox .send{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+#resetBox .pair,#resetBox .actions{display:grid;grid-template-columns:repeat(2,1fr);gap:7px}
+#resetBox .actions{grid-template-columns:repeat(3,1fr)}
+#resetBox .send small{width:100%}
+#resetBox .send button{flex:auto;padding:6px;font-size:.8rem}
+#resetBox input,#resetBox select,#resetBox label{min-width:0}
+#toReset{margin-top:10px;background:#103245;border:1px solid #35738c;color:#a5edff;padding:10px;border-radius:10px;cursor:pointer}

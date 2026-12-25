@@ -20,7 +20,7 @@ export function setupTemplates($,form,date){
  body.closest('label').insertAdjacentHTML('afterend','<div id="sheetPages"></div>')
  const choice=$('sheetType'),pages=$('sheetPages'),mode=form.elements.sheetMode
  let selected='',active=false,locked=false
- let allowed=false,local=false
+ let allowed=false,local=false,expand=false,draft=null
  const thinking=()=>selected===thinkingKey
  const thinkingOption=choice.querySelector('[value="'+thinkingKey+'"]')
  thinkingOption.hidden=thinkingOption.disabled=true
@@ -86,7 +86,6 @@ export function setupTemplates($,form,date){
   body.closest('label').hidden=!free;body.disabled=off||!free;body.required=active&&free
   for(const field of fields())field.disabled=off||blank()
   $('sheetHint').textContent=blank()?'タイトルとタグを付けて、入力欄を空のまま送ります。':'必要な項目だけ入力してください。空欄はOneNoteで追記できます。'
-  if(selected!==''&&(local?!thinking():thinking()))$('sheetHint').textContent='送信先に対応するテンプレートへ切り替えるか、元の送信先へ戻してください。入力内容は保持されています。'
   title.required=active&&project()
   if(project()){
    title.closest('label').firstChild.nodeValue='案件名（必須）'
@@ -113,15 +112,20 @@ export function setupTemplates($,form,date){
   refresh()
  }
  return {
-  allowLocal(on){
-   local=on
-   for(const opt of choice.options){if(opt.value===''||opt.value===projectKey)continue;const enabled=opt.value===thinkingKey?on:!on;opt.hidden=opt.disabled=!enabled}
-   if(selected!==''&&(on?!thinking():thinking())){
-    if(dirty()){refresh();return}
-    selected='';mode.value='fill';render()
-   }
-   refresh()
+  switchEditor(on){
+   if(on===expand)return
+   const current={selected,values:fields().map(el=>el.value),mode:mode.value,title:title.value,body:body.value}
+   expand=on
+   selected=draft?.selected??(on?thinkingKey:'')
+   title.value=draft?.title||''
+   body.value=draft?.body||''
+   mode.value=draft?.mode||'fill'
+   choice.closest('label').classList.toggle('hidden',on)
+   render()
+   fields().forEach((el,i)=>el.value=draft?.values[i]||'')
+   draft=current
   },
+  allowLocal(on){local=on;refresh()},
   allowProject(on){
    allowed=on
    option.hidden=option.disabled=!on||local
@@ -129,10 +133,9 @@ export function setupTemplates($,form,date){
   },
   show(on){active=on;refresh()},
   busy(flag){locked=flag;refresh()},
-  clear(){selected='';mode.value='fill';render()},
+  clear(){selected=expand?thinkingKey:'';mode.value='fill';render()},
   read(){
    if(selected==='')return null
-   if((local&&!thinking())||(!local&&thinking()))throw Error('送信先に対応する入力テンプレートを選択してください。入力内容は保持されています。')
    if(project()&&!allowed)throw Error(warning)
    if(project()&&!title.value.trim())throw Error('案件名を入力してください')
    const {name,color,blocks}=templates[selected],empty=blank()

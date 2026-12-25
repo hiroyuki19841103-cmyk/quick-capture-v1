@@ -167,5 +167,5 @@ export function setupNotes($,form,state,token,date){
   }
   $('oneNoteFields').classList.toggle('meeting-send',on)
  }
- return {meeting,busy,show,restore,destination,clear,badge,readTemplate:sheets.read}
+ return {switchEditor:sheets.switchEditor,meeting,busy,show,restore,destination,clear,badge,readTemplate:sheets.read}
 }
