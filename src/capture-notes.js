@@ -40,8 +40,9 @@ export function setupNotes($,form,state,token,date){
  return {...d,accountId:config.accountId,tags}
  }
  function draw(){
+ if(!state.meetingSend){
  sheets.allowLocal(b===2)
- sheets.allowProject(required()&&!!g&&$("dest").value==="08")
+ sheets.allowProject(required()&&!!g&&$("dest").value==="08")}
  $('pageBox').hidden=b<0||b===2;$('goalBox').hidden=!required()
  ;['books','pageTags','goalTags'].forEach((id,j)=>Array.from($(id).children).forEach((el,i)=>el.setAttribute('aria-pressed',i===[b,p-1,g-1][j])))
  let text;try{text=destination().tags}catch(e){text=!config?'上部の「OneNote接続設定」で送信先を設定してください':e.message}
@@ -52,10 +53,11 @@ export function setupNotes($,form,state,token,date){
  function clear(){sheets.clear();form.elements.oneNoteTitle.value=form.elements.oneNoteBody.value='';selectBook(-1);draw()}
  function show(active){
  $('oneNoteFields').classList.toggle('hidden',!active);document.querySelector('.app-shell').classList.toggle('wideNote',active)
- sheets.show(active)
+ sheets.show(active&&!state.meetingSend)
+ for(const id of ["mcTitle","mcText"])if($(id))$(id).disabled=!active||!state.meetingSend
  if(active){if(b>=0)$('dest').disabled=b===2||!Object.keys(config?.maps[b].links||{}).length;const latest=read();if(JSON.stringify(config)!==JSON.stringify(latest)||b<0){config=latest;selectBook(-1)}draw();badge()}
  }
- function busy(flag){$('noteConfig').disabled=flag;for(const el of $('oneNoteFields').querySelectorAll('button,input,textarea'))el.disabled=flag||(el.tagName!=='BUTTON'&&state.mode!=='onenote');if(flag)$('dest').disabled=true;else if(b>=0)$('dest').disabled=b===2||!config?.maps[b].links[$('dest').value]&&!$('dest').value&&$('dest').length===1;sheets.busy(flag)}
+ function busy(flag){$('noteConfig').disabled=flag;for(const el of $('oneNoteFields').querySelectorAll('button,input,textarea'))el.disabled=flag||(el.tagName!=='BUTTON'&&state.mode!=='onenote');if(flag)$('dest').disabled=true;else if(b>=0)$('dest').disabled=b===2||!config?.maps[b].links[$('dest').value]&&!$('dest').value&&$('dest').length===1;sheets.busy(flag);for(const id of ["mcTitle","mcText"])if($(id))$(id).disabled=flag||!state.meetingSend}
  show(false)
  function check(id){if(!id||id!==account())throw Error('Microsoftログイン後に再取得してください')}
  async function request(id,data){
@@ -150,5 +152,20 @@ export function setupNotes($,form,state,token,date){
  if(share)await request(owner,c)
  apply(owner,c);dialog.close()
  })
- return {busy,show,restore,destination,clear,badge,readTemplate:sheets.read}
+ let previous=null
+ function meeting(on){
+  const el=$('dest')
+  if(on){
+   previous={b,p,g,code:el.value,owner:config?.accountId}
+   selectBook(-1)
+  }else if(previous){
+   if(previous.owner===config?.accountId){
+    selectBook(previous.b);p=previous.p;g=previous.g;el.value=previous.code
+   }else selectBook(-1)
+   previous=null
+   draw()
+  }
+  $('oneNoteFields').classList.toggle('meeting-send',on)
+ }
+ return {meeting,busy,show,restore,destination,clear,badge,readTemplate:sheets.read}
 }
